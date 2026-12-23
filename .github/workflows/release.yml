@@ -27,11 +27,10 @@ jobs:
 
       - uses: gradle/actions/wrapper-validation@v4
 
+      # gradlew in the zip quotes DEFAULT_JVM_OPTS wrongly, so start the validated wrapper jar directly.
       - name: Build jar
         working-directory: src-root
-        run: |
-          chmod +x gradlew
-          ./gradlew remapJar --no-daemon --stacktrace
+        run: java -jar gradle/wrapper/gradle-wrapper.jar remapJar --no-daemon --stacktrace
 
       - name: Publish release
         env:
