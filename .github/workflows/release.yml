@@ -1,0 +1,45 @@
+name: Build and release AeroClient
+
+on:
+  push:
+    paths:
+      - 'AeroClient-PvP-1.21.11.zip'
+      - '.github/workflows/release.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Unpack source
+        run: unzip -q AeroClient-PvP-1.21.11.zip -d src-root
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: gradle/actions/wrapper-validation@v4
+
+      - name: Build jar
+        working-directory: src-root
+        run: |
+          chmod +x gradlew
+          ./gradlew remapJar --no-daemon --stacktrace
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          jar=src-root/build/libs/AeroClient-PvP-1.21.11.jar
+          test -s "$jar"
+          sha256sum "$jar"
+          version=$(sed -n 's/^mod_version=//p' src-root/gradle.properties | tr -d '\r')
+          tag="v$version-build.$GITHUB_RUN_NUMBER"
+          gh release create "$tag" "$jar" --target "$GITHUB_SHA" --title "AeroClient PvP 1.21.11 ($tag)" --notes "Fabric mod for Minecraft 1.21.11. Requires Fabric Loader 0.19.3+, Fabric API 0.141.6+1.21.11 and Java 21. Built by GitHub Actions; not tested in game."
