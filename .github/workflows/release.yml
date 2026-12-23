@@ -27,10 +27,33 @@ jobs:
 
       - uses: gradle/actions/wrapper-validation@v4
 
+      # The zip has no pin for Fabric intermediary 1.21.11. These SHA-256 values match the ones maven.fabricmc.net publishes.
+      - name: Pin intermediary checksums
+        working-directory: src-root
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('gradle/verification-metadata.xml')
+          t = p.read_text()
+          assert 'name="intermediary"' not in t and t.count('</components>') == 1
+          arts = {
+              'intermediary-1.21.11-v2.jar': 'f45b9530d0becae596fd48743e3ee1733cc2cdc69128cdb7d8d3571de163ab87',
+              'intermediary-1.21.11.pom': '0e607d908e06359155019d3a4fe31e19ee921f01a74fc46ea0af02481d1efed3',
+          }
+          body = ''.join(f'<artifact name="{n}"><sha256 value="{h}" origin="maven.fabricmc.net"/></artifact>' for n, h in arts.items())
+          entry = f'<component group="net.fabricmc" name="intermediary" version="1.21.11">{body}</component>\n'
+          p.write_text(t.replace('</components>', entry + '</components>'))
+          PY
+
       # gradlew in the zip quotes DEFAULT_JVM_OPTS wrongly, so start the validated wrapper jar directly.
       - name: Build jar
         working-directory: src-root
         run: java -jar gradle/wrapper/gradle-wrapper.jar remapJar --no-daemon --stacktrace
+
+      - name: Show verification report on failure
+        if: failure()
+        run: |
+          find src-root/build/reports/dependency-verification -name '*.html' -exec sed 's/<[^>]*>/ /g' {} + 2>/dev/null | tr -s ' ' | head -80
 
       - name: Publish release
         env:
